@@ -1,0 +1,424 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'rajatsingh7368@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isValidMemberList(members) {
+      return members is list &&
+        members.size() >= 1 &&
+        members.size() <= 25 &&
+        members[0] is string;
+    }
+
+    function isValidStringBounds(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function hasValidTenantOwnershipCreate(data) {
+      return isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids) &&
+        request.auth.uid in data.memberUids &&
+        data.ownerId == request.auth.uid &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function hasValidTenantOwnershipUpdate(data, prev) {
+      return data.ownerId == prev.ownerId &&
+        data.createdAt == prev.createdAt &&
+        isValidMemberList(data.memberUids) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return isValidStringBounds(data.displayName, 1, 100) &&
+        isValidStringBounds(data.email, 3, 150) &&
+        isValidStringBounds(data.activeSchoolId, 0, 128) &&
+        (data.viewMode in ['ADMIN', 'TEACHER']) &&
+        (data.preferredLanguage in ['EN', 'HI']) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSchool(data) {
+      return isValidStringBounds(data.name, 2, 120) &&
+        isValidOptionalString(data, 'tagline', 180) &&
+        isValidStringBounds(data.address, 2, 240) &&
+        isValidOptionalString(data, 'affiliationCode', 80) &&
+        isValidStringBounds(data.board, 2, 40) &&
+        isValidStringBounds(data.academicSession, 4, 24) &&
+        data.passingPercent is number && data.passingPercent >= 1 && data.passingPercent <= 90 &&
+        data.showRank is bool &&
+        (data.defaultLanguage in ['EN', 'HI']) &&
+        (data.reportTemplate in ['CLASSIC', 'MODERN', 'PRINT_BW']) &&
+        isValidOptionalString(data, 'logoRef', 500) &&
+        (data.subscriptionPlan in ['TRIAL', 'BASIC', 'STANDARD', 'ANNUAL', 'EXAM_PACK']) &&
+        (data.subscriptionStatus in ['TRIAL', 'PENDING', 'ACTIVE', 'EXPIRED', 'SUSPENDED']) &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidTeacher(data) {
+      return isValidStringBounds(data.name, 1, 100) &&
+        isValidStringBounds(data.email, 3, 150) &&
+        isValidStringBounds(data.designation, 1, 80) &&
+        data.assignedClasses is list && data.assignedClasses.size() <= 30 &&
+        (data.assignedClasses.size() == 0 || data.assignedClasses[0] is string) &&
+        data.assignedSubjects is list && data.assignedSubjects.size() <= 30 &&
+        (data.assignedSubjects.size() == 0 || data.assignedSubjects[0] is string) &&
+        data.active is bool &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidSchoolClass(data) {
+      return isValidStringBounds(data.name, 1, 60) &&
+        isValidStringBounds(data.section, 1, 20) &&
+        isValidStringBounds(data.classTeacherName, 0, 100) &&
+        isValidStringBounds(data.academicSession, 4, 24) &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 30 &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidSubject(data) {
+      return isValidStringBounds(data.classId, 1, 128) &&
+        isValidStringBounds(data.name, 1, 80) &&
+        isValidStringBounds(data.code, 1, 24) &&
+        data.maxTheoryMarks is number && data.maxTheoryMarks >= 0 && data.maxTheoryMarks <= 500 &&
+        data.maxPracticalMarks is number && data.maxPracticalMarks >= 0 && data.maxPracticalMarks <= 500 &&
+        (data.maxTheoryMarks + data.maxPracticalMarks) > 0 &&
+        data.passingMarks is number && data.passingMarks >= 0 &&
+        data.passingMarks <= (data.maxTheoryMarks + data.maxPracticalMarks) &&
+        data.optional is bool &&
+        data.counting is bool &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidStudent(data) {
+      return isValidStringBounds(data.admissionNumber, 1, 40) &&
+        data.rollNumber is int && data.rollNumber >= 1 && data.rollNumber <= 9999 &&
+        isValidStringBounds(data.fullName, 1, 120) &&
+        isValidStringBounds(data.fatherName, 0, 120) &&
+        isValidStringBounds(data.motherName, 0, 120) &&
+        isValidStringBounds(data.classId, 1, 128) &&
+        isValidStringBounds(data.className, 1, 60) &&
+        isValidStringBounds(data.section, 1, 20) &&
+        isValidOptionalString(data, 'dateOfBirth', 24) &&
+        isValidOptionalString(data, 'gender', 24) &&
+        isValidStringBounds(data.academicSession, 4, 24) &&
+        isValidOptionalString(data, 'photoRef', 500) &&
+        data.active is bool &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidExamination(data) {
+      return isValidStringBounds(data.name, 2, 120) &&
+        isValidStringBounds(data.academicSession, 4, 24) &&
+        isValidStringBounds(data.startDate, 4, 24) &&
+        isValidStringBounds(data.endDate, 4, 24) &&
+        data.classIds is list && data.classIds.size() <= 30 &&
+        (data.classIds.size() == 0 || data.classIds[0] is string) &&
+        (data.status in ['DRAFT', 'MARKS_IN_PROGRESS', 'COMPLETED', 'PUBLISHED']) &&
+        data.locked is bool &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidMarkEntry(data) {
+      return isValidStringBounds(data.examId, 1, 128) &&
+        isValidStringBounds(data.studentId, 1, 128) &&
+        isValidStringBounds(data.classId, 1, 128) &&
+        isValidStringBounds(data.subjectId, 1, 128) &&
+        isValidStringBounds(data.subjectName, 1, 80) &&
+        data.theoryMarks is number && data.theoryMarks >= 0 && data.theoryMarks <= 500 &&
+        data.practicalMarks is number && data.practicalMarks >= 0 && data.practicalMarks <= 500 &&
+        data.obtainedMarks is number && data.obtainedMarks >= 0 && data.obtainedMarks <= data.maxMarks &&
+        data.maxMarks is number && data.maxMarks > 0 && data.maxMarks <= 1000 &&
+        data.passingMarks is number && data.passingMarks >= 0 && data.passingMarks <= data.maxMarks &&
+        (data.status in ['PRESENT', 'ABSENT']) &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidGradeRange(data) {
+      return isValidStringBounds(data.label, 1, 12) &&
+        data.minPercent is number && data.minPercent >= 0 && data.minPercent <= 100 &&
+        data.maxPercent is number && data.maxPercent >= data.minPercent && data.maxPercent <= 100 &&
+        data.gradePoint is number && data.gradePoint >= 0 && data.gradePoint <= 10 &&
+        isValidStringBounds(data.description, 0, 120) &&
+        data.passing is bool &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidReportRemark(data) {
+      return isValidStringBounds(data.examId, 1, 128) &&
+        isValidStringBounds(data.studentId, 1, 128) &&
+        isValidStringBounds(data.textEn, 0, 600) &&
+        isValidStringBounds(data.textHi, 0, 600) &&
+        (data.activeLanguage in ['EN', 'HI']) &&
+        (data.source in ['AI', 'RULE', 'MANUAL']) &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    function isValidAuditLog(data) {
+      return isValidStringBounds(data.action, 1, 60) &&
+        isValidStringBounds(data.entityType, 1, 60) &&
+        isValidStringBounds(data.entityId, 1, 128) &&
+        isValidStringBounds(data.summary, 1, 300) &&
+        isValidStringBounds(data.actorUid, 1, 128) &&
+        data.actorUid == request.auth.uid &&
+        isValidStringBounds(data.actorName, 1, 100) &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSubscriptionRequest(data) {
+      return isValidStringBounds(data.schoolId, 1, 128) &&
+        isValidStringBounds(data.schoolName, 2, 120) &&
+        (data.plan in ['TRIAL', 'BASIC', 'STANDARD', 'ANNUAL', 'EXAM_PACK']) &&
+        data.priceInr is number && data.priceInr >= 0 && data.priceInr <= 100000 &&
+        isValidStringBounds(data.billingCycle, 2, 40) &&
+        (data.status in ['PENDING', 'ACTIVE', 'EXPIRED', 'SUSPENDED']) &&
+        isValidStringBounds(data.referenceNote, 0, 200) &&
+        isValidStringBounds(data.ownerId, 1, 128) &&
+        isValidMemberList(data.memberUids);
+    }
+
+    // --- User Profile (Owner Only) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        incoming().keys().hasAll(['displayName', 'email', 'activeSchoolId', 'viewMode', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['displayName', 'email', 'activeSchoolId', 'viewMode', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeSchoolId', 'viewMode', 'preferredLanguage', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- Schools (Multi-Tenant Root) ---
+    match /schools/{schoolId} {
+      allow get: if isSignedIn() && isValidId(schoolId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+
+      allow create: if isSignedIn() && isValidId(schoolId) &&
+        isValidSchool(incoming()) &&
+        hasValidTenantOwnershipCreate(incoming()) &&
+        incoming().subscriptionPlan == 'TRIAL' &&
+        incoming().subscriptionStatus == 'TRIAL' &&
+        incoming().keys().hasAll(['name', 'address', 'board', 'academicSession', 'passingPercent', 'showRank', 'defaultLanguage', 'reportTemplate', 'subscriptionPlan', 'subscriptionStatus', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'tagline', 'address', 'affiliationCode', 'board', 'academicSession', 'passingPercent', 'showRank', 'defaultLanguage', 'reportTemplate', 'logoRef', 'subscriptionPlan', 'subscriptionStatus', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() && isValidId(schoolId) &&
+        isValidSchool(incoming()) &&
+        hasValidTenantOwnershipUpdate(incoming(), existing()) && (
+          isSuperAdmin() ||
+          (
+            request.auth.uid == existing().ownerId &&
+            incoming().subscriptionPlan == existing().subscriptionPlan &&
+            incoming().subscriptionStatus == existing().subscriptionStatus &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'tagline', 'address', 'affiliationCode', 'board', 'academicSession', 'passingPercent', 'showRank', 'defaultLanguage', 'reportTemplate', 'logoRef', 'memberUids', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(schoolId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+
+      // Teachers
+      match /teachers/{teacherId} {
+        allow get: if isSignedIn() && isValidId(teacherId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(teacherId) && isValidTeacher(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['name', 'email', 'designation', 'assignedClasses', 'assignedSubjects', 'active', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'email', 'designation', 'assignedClasses', 'assignedSubjects', 'active', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(teacherId) && isValidTeacher(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'designation', 'assignedClasses', 'assignedSubjects', 'active', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(teacherId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Classes & Sections
+      match /classes/{classId} {
+        allow get: if isSignedIn() && isValidId(classId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(classId) && isValidSchoolClass(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['name', 'section', 'classTeacherName', 'academicSession', 'orderIndex', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'section', 'classTeacherName', 'academicSession', 'orderIndex', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(classId) && isValidSchoolClass(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'section', 'classTeacherName', 'academicSession', 'orderIndex', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(classId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Subjects
+      match /subjects/{subjectId} {
+        allow get: if isSignedIn() && isValidId(subjectId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(subjectId) && isValidSubject(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['classId', 'name', 'code', 'maxTheoryMarks', 'maxPracticalMarks', 'passingMarks', 'optional', 'counting', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['classId', 'name', 'code', 'maxTheoryMarks', 'maxPracticalMarks', 'passingMarks', 'optional', 'counting', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(subjectId) && isValidSubject(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['classId', 'name', 'code', 'maxTheoryMarks', 'maxPracticalMarks', 'passingMarks', 'optional', 'counting', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(subjectId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Students
+      match /students/{studentId} {
+        allow get: if isSignedIn() && isValidId(studentId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(studentId) && isValidStudent(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['admissionNumber', 'rollNumber', 'fullName', 'fatherName', 'motherName', 'classId', 'className', 'section', 'academicSession', 'active', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['admissionNumber', 'rollNumber', 'fullName', 'fatherName', 'motherName', 'classId', 'className', 'section', 'dateOfBirth', 'gender', 'academicSession', 'photoRef', 'active', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(studentId) && isValidStudent(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['admissionNumber', 'rollNumber', 'fullName', 'fatherName', 'motherName', 'classId', 'className', 'section', 'dateOfBirth', 'gender', 'academicSession', 'photoRef', 'active', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(studentId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Examinations
+      match /examinations/{examId} {
+        allow get: if isSignedIn() && isValidId(examId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(examId) && isValidExamination(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['name', 'academicSession', 'startDate', 'endDate', 'classIds', 'status', 'locked', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['name', 'academicSession', 'startDate', 'endDate', 'classIds', 'status', 'locked', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(examId) && isValidExamination(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'academicSession', 'startDate', 'endDate', 'classIds', 'status', 'locked', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(examId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Marks (Deterministic key: examId_studentId_subjectId)
+      match /marks/{markId} {
+        allow get: if isSignedIn() && isValidId(markId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(markId) && isValidMarkEntry(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['examId', 'studentId', 'classId', 'subjectId', 'subjectName', 'theoryMarks', 'practicalMarks', 'obtainedMarks', 'maxMarks', 'passingMarks', 'status', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['examId', 'studentId', 'classId', 'subjectId', 'subjectName', 'theoryMarks', 'practicalMarks', 'obtainedMarks', 'maxMarks', 'passingMarks', 'status', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(markId) && isValidMarkEntry(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().examId == existing().examId &&
+          incoming().studentId == existing().studentId &&
+          incoming().subjectId == existing().subjectId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['theoryMarks', 'practicalMarks', 'obtainedMarks', 'maxMarks', 'passingMarks', 'status', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(markId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Grade Ranges
+      match /grades/{gradeId} {
+        allow get: if isSignedIn() && isValidId(gradeId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(gradeId) && isValidGradeRange(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['label', 'minPercent', 'maxPercent', 'gradePoint', 'description', 'passing', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['label', 'minPercent', 'maxPercent', 'gradePoint', 'description', 'passing', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(gradeId) && isValidGradeRange(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['label', 'minPercent', 'maxPercent', 'gradePoint', 'description', 'passing', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(gradeId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Report Card Remarks (Deterministic key: examId_studentId)
+      match /remarks/{remarkId} {
+        allow get: if isSignedIn() && isValidId(remarkId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(remarkId) && isValidReportRemark(incoming()) &&
+          hasValidTenantOwnershipCreate(incoming()) &&
+          incoming().keys().hasAll(['examId', 'studentId', 'textEn', 'textHi', 'activeLanguage', 'source', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['examId', 'studentId', 'textEn', 'textHi', 'activeLanguage', 'source', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+        allow update: if isSignedIn() && isValidId(remarkId) && isValidReportRemark(incoming()) &&
+          hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+          request.auth.uid in existing().memberUids &&
+          incoming().examId == existing().examId &&
+          incoming().studentId == existing().studentId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['textEn', 'textHi', 'activeLanguage', 'source', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(remarkId) && (isSuperAdmin() || request.auth.uid == existing().ownerId);
+      }
+
+      // Audit Logs (Append-only immutable trail)
+      match /audit_logs/{logId} {
+        allow get: if isSignedIn() && isValidId(logId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+        allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+        allow create: if isSignedIn() && isValidId(logId) && isValidAuditLog(incoming()) &&
+          request.auth.uid in incoming().memberUids &&
+          incoming().keys().hasAll(['action', 'entityType', 'entityId', 'summary', 'actorUid', 'actorName', 'ownerId', 'memberUids', 'createdAt']) &&
+          incoming().keys().hasOnly(['action', 'entityType', 'entityId', 'summary', 'actorUid', 'actorName', 'ownerId', 'memberUids', 'createdAt']);
+        allow update, delete: if false;
+      }
+    }
+
+    // --- Subscriptions (Owner requests PENDING; Super Admin activates/suspends) ---
+    match /subscriptions/{subscriptionId} {
+      allow get: if isSignedIn() && isValidId(subscriptionId) && (isSuperAdmin() || request.auth.uid in existing().memberUids);
+      allow list: if isSignedIn() && (isSuperAdmin() || request.auth.uid in resource.data.memberUids);
+      allow create: if isSignedIn() && isValidId(subscriptionId) && isValidSubscriptionRequest(incoming()) &&
+        hasValidTenantOwnershipCreate(incoming()) &&
+        incoming().status == 'PENDING' &&
+        incoming().keys().hasAll(['schoolId', 'schoolName', 'plan', 'priceInr', 'billingCycle', 'status', 'referenceNote', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['schoolId', 'schoolName', 'plan', 'priceInr', 'billingCycle', 'status', 'referenceNote', 'ownerId', 'memberUids', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() && isValidId(subscriptionId) && isValidSubscriptionRequest(incoming()) &&
+        hasValidTenantOwnershipUpdate(incoming(), existing()) &&
+        isSuperAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'priceInr', 'billingCycle', 'status', 'referenceNote', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(subscriptionId) && isSuperAdmin();
+    }
+  }
+}

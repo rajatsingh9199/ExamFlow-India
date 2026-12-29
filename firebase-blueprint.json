@@ -1,0 +1,288 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user preferences and active school context",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "activeSchoolId": { "type": "string" },
+        "viewMode": { "type": "string", "enum": ["ADMIN", "TEACHER"] },
+        "preferredLanguage": { "type": "string", "enum": ["EN", "HI"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["displayName", "email", "activeSchoolId", "viewMode", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Tenant school profile and academic configuration",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "tagline": { "type": "string" },
+        "address": { "type": "string" },
+        "affiliationCode": { "type": "string" },
+        "board": { "type": "string" },
+        "academicSession": { "type": "string" },
+        "passingPercent": { "type": "number" },
+        "showRank": { "type": "boolean" },
+        "defaultLanguage": { "type": "string", "enum": ["EN", "HI"] },
+        "reportTemplate": { "type": "string", "enum": ["CLASSIC", "MODERN", "PRINT_BW"] },
+        "logoRef": { "type": "string" },
+        "subscriptionPlan": { "type": "string", "enum": ["TRIAL", "BASIC", "STANDARD", "ANNUAL", "EXAM_PACK"] },
+        "subscriptionStatus": { "type": "string", "enum": ["TRIAL", "PENDING", "ACTIVE", "EXPIRED", "SUSPENDED"] },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "address", "board", "academicSession", "passingPercent", "showRank", "defaultLanguage", "reportTemplate", "subscriptionPlan", "subscriptionStatus", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Faculty member assigned to classes and subjects",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "designation": { "type": "string" },
+        "assignedClasses": { "type": "array" },
+        "assignedSubjects": { "type": "array" },
+        "active": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "designation", "assignedClasses", "assignedSubjects", "active", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Academic class and section",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "section": { "type": "string" },
+        "classTeacherName": { "type": "string" },
+        "academicSession": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "section", "classTeacherName", "academicSession", "orderIndex", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "Subject configuration for a class including theory and practical max marks",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string" },
+        "name": { "type": "string" },
+        "code": { "type": "string" },
+        "maxTheoryMarks": { "type": "number" },
+        "maxPracticalMarks": { "type": "number" },
+        "passingMarks": { "type": "number" },
+        "optional": { "type": "boolean" },
+        "counting": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["classId", "name", "code", "maxTheoryMarks", "maxPracticalMarks", "passingMarks", "optional", "counting", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student record scoped strictly to a school",
+      "type": "object",
+      "properties": {
+        "admissionNumber": { "type": "string" },
+        "rollNumber": { "type": "integer" },
+        "fullName": { "type": "string" },
+        "fatherName": { "type": "string" },
+        "motherName": { "type": "string" },
+        "classId": { "type": "string" },
+        "className": { "type": "string" },
+        "section": { "type": "string" },
+        "dateOfBirth": { "type": "string" },
+        "gender": { "type": "string" },
+        "academicSession": { "type": "string" },
+        "photoRef": { "type": "string" },
+        "active": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["admissionNumber", "rollNumber", "fullName", "fatherName", "motherName", "classId", "className", "section", "academicSession", "active", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "Examination": {
+      "title": "Examination",
+      "description": "Examination schedule, applicable classes, and publish/lock status",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "academicSession": { "type": "string" },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "classIds": { "type": "array" },
+        "status": { "type": "string", "enum": ["DRAFT", "MARKS_IN_PROGRESS", "COMPLETED", "PUBLISHED"] },
+        "locked": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "academicSession", "startDate", "endDate", "classIds", "status", "locked", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "MarkEntry": {
+      "title": "MarkEntry",
+      "description": "Subject-wise student marks entry keyed deterministically by exam_student_subject",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "subjectId": { "type": "string" },
+        "subjectName": { "type": "string" },
+        "theoryMarks": { "type": "number" },
+        "practicalMarks": { "type": "number" },
+        "obtainedMarks": { "type": "number" },
+        "maxMarks": { "type": "number" },
+        "passingMarks": { "type": "number" },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT"] },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "studentId", "classId", "subjectId", "subjectName", "theoryMarks", "practicalMarks", "obtainedMarks", "maxMarks", "passingMarks", "status", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "GradeRange": {
+      "title": "GradeRange",
+      "description": "School-configurable grading scale boundary",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string" },
+        "minPercent": { "type": "number" },
+        "maxPercent": { "type": "number" },
+        "gradePoint": { "type": "number" },
+        "description": { "type": "string" },
+        "passing": { "type": "boolean" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["label", "minPercent", "maxPercent", "gradePoint", "description", "passing", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ReportRemark": {
+      "title": "ReportRemark",
+      "description": "Bilingual teacher remark for a student examination report card",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "textEn": { "type": "string" },
+        "textHi": { "type": "string" },
+        "activeLanguage": { "type": "string", "enum": ["EN", "HI"] },
+        "source": { "type": "string", "enum": ["AI", "RULE", "MANUAL"] },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "studentId", "textEn", "textHi", "activeLanguage", "source", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable school activity and marks-change audit record",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "entityType", "entityId", "summary", "actorUid", "actorName", "ownerId", "memberUids", "createdAt"]
+    },
+    "SubscriptionRequest": {
+      "title": "SubscriptionRequest",
+      "description": "School subscription plan and manual payment verification record",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "plan": { "type": "string", "enum": ["TRIAL", "BASIC", "STANDARD", "ANNUAL", "EXAM_PACK"] },
+        "priceInr": { "type": "number" },
+        "billingCycle": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "ACTIVE", "EXPIRED", "SUSPENDED"] },
+        "referenceNote": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "schoolName", "plan", "priceInr", "billingCycle", "status", "referenceNote", "ownerId", "memberUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user preferences keyed by auth UID"
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "School" },
+      "description": "Multi-tenant school root document"
+    },
+    "/schools/{schoolId}/teachers/{teacherId}": {
+      "schema": { "$ref": "Teacher" },
+      "description": "Teachers belonging to a school"
+    },
+    "/schools/{schoolId}/classes/{classId}": {
+      "schema": { "$ref": "SchoolClass" },
+      "description": "Classes and sections belonging to a school"
+    },
+    "/schools/{schoolId}/subjects/{subjectId}": {
+      "schema": { "$ref": "Subject" },
+      "description": "Subjects per class belonging to a school"
+    },
+    "/schools/{schoolId}/students/{studentId}": {
+      "schema": { "$ref": "Student" },
+      "description": "Students belonging to a school"
+    },
+    "/schools/{schoolId}/examinations/{examId}": {
+      "schema": { "$ref": "Examination" },
+      "description": "Examinations belonging to a school"
+    },
+    "/schools/{schoolId}/marks/{markId}": {
+      "schema": { "$ref": "MarkEntry" },
+      "description": "Subject-wise marks for students in an exam"
+    },
+    "/schools/{schoolId}/grades/{gradeId}": {
+      "schema": { "$ref": "GradeRange" },
+      "description": "School-configurable grading boundaries"
+    },
+    "/schools/{schoolId}/remarks/{remarkId}": {
+      "schema": { "$ref": "ReportRemark" },
+      "description": "Teacher and AI-assisted remarks per student examination"
+    },
+    "/schools/{schoolId}/audit_logs/{logId}": {
+      "schema": { "$ref": "AuditLog" },
+      "description": "Immutable school audit log entries"
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "SubscriptionRequest" },
+      "description": "School subscription plan requests and Super Admin approvals"
+    }
+  }
+}
